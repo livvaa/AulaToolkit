@@ -5,8 +5,9 @@ const rateOptions: [number, string][] = RATES.map((r, i) => [i, `${r} Hz`]);
 
 /**
  * AULA SC390: tri-mode mouse with a small display (PAW3311). USB 32C2:0024, dongle 32C2:0027.
- * Settings from a USB capture of the official driver (issue #4); the driver sets it up over the cable only.
- * DPI, buttons and sleep times are not in that capture yet.
+ * Settings from a USB capture of the official driver (issue #4), confirmed by the tester. The official
+ * driver sets it up over the cable only; the dongle is tried with the same read-only query and used only
+ * if it answers like the cable. DPI, buttons and sleep times are not in that capture yet.
  */
 export const SC390: DeviceModel = {
   id: 'sc390',
@@ -14,7 +15,10 @@ export const SC390: DeviceModel = {
   brand: 'AULA',
   kind: 'mouse',
   protocol: 'yxt',
-  usb: [{ vendorId: 0x32c2, productId: 0x0024, role: 'usb', iface: 2 }],
+  usb: [
+    { vendorId: 0x32c2, productId: 0x0024, role: 'usb', iface: 2 },
+    { vendorId: 0x32c2, productId: 0x0027, role: 'dongle' },
+  ],
   image: 'sc390',
   gallery: ['sc390', 'sc390-2'],
   variants: [

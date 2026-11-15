@@ -1,33 +1,36 @@
-// AULA SC390 over the USB cable (the official driver does not configure it over the dongle either).
+// AULA SC390. The official driver only configures it over the cable; the dongle is used when it
+// answers the read-only query the same way (see attach).
 import type { Device } from 'node-hid';
-import type { DeviceModel, DeviceStatus } from '@shared/types';
+import type { DeviceModel, DeviceStatus, Link } from '@shared/types';
 import * as P from '@shared/protocols/yxt';
 import { HidPort, hex, pathIface, sleep } from '../transport';
 import type { Driver, DriverContext } from './types';
 
 export class YxtDriver implements Driver {
   readonly key: string;
-  readonly link = 'usb' as const;
 
-  private constructor(readonly model: DeviceModel, private port: HidPort, private ctx: DriverContext) {
-    this.key = `${model.id}:usb`;
+  private constructor(readonly model: DeviceModel, private port: HidPort, private ctx: DriverContext, readonly link: Link) {
+    this.key = `${model.id}:${link}`;
   }
 
   get productName(): string { return this.port.info.product ?? this.model.name; }
   get paths(): string[] { return [this.port.path]; }
 
   static async attach(model: DeviceModel, devices: Device[], ctx: DriverContext): Promise<YxtDriver | null> {
-    const cands = devices
-      .filter((d) => model.usb.some((u) => u.role === 'usb' && u.vendorId === d.vendorId && u.productId === d.productId))
-      .sort((a, b) => (pathIface(a) === 2 ? 0 : 1) - (pathIface(b) === 2 ? 0 : 1));
+    const role = (d: Device): string | undefined => model.usb.find((u) => u.vendorId === d.vendorId && u.productId === d.productId)?.role;
+    // cable first, interface 2 (where the cable answers) before the others
+    const rank = (d: Device): number => (role(d) === 'usb' ? 0 : 2) + (pathIface(d) === 2 ? 0 : 1);
+    const cands = devices.filter((d) => role(d)).sort((a, b) => rank(a) - rank(b));
     for (const d of cands) {
       let port: HidPort | null = null;
       try {
         port = await HidPort.open(d);
-        const drv = new YxtDriver(model, port, ctx);
+        const link: Link = role(d) === 'dongle' ? '2.4g' : 'usb';
+        const drv = new YxtDriver(model, port, ctx, link);
+        // read-only (mask 0); a receiver that does not forward it simply stays silent
         const st = await drv.query().catch(() => null);
         if (!st) { await port.close(); continue; }
-        ctx.log('i', `${model.name} attached over USB`);
+        ctx.log('i', `${model.name} attached over ${link === 'usb' ? 'USB' : '2.4G'}`);
         return drv;
       } catch { await port?.close(); }
     }
@@ -35,7 +38,7 @@ export class YxtDriver implements Driver {
   }
 
   async status(): Promise<DeviceStatus> {
-    return { key: this.key, modelId: this.model.id, link: 'usb', productName: this.productName, battery: null, charging: false };
+    return { key: this.key, modelId: this.model.id, link: this.link, productName: this.productName, battery: null, charging: false };
   }
 
   async call(method: string, args: unknown[]): Promise<unknown> {
