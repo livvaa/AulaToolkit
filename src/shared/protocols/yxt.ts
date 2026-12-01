@@ -25,6 +25,13 @@ const frame = (bytes: number[]): Uint8Array => {
 /** Reads the state without changing anything. */
 export const queryFrame = (): Uint8Array => frame([REPORT_ID, 0x20, 0x00, 0x00, 0x00]);
 
+/** The wired status replies in both SC390 captures have these reserved nibbles set.
+ * A receiver echoing our zero-filled query is not a working configuration channel. */
+export function isReceiverStatus(r: ArrayLike<number>): boolean {
+  return r.length === REPORT_SIZE && r[0] === REPORT_ID && r[1] === 0x20 &&
+    r[2] === 0 && r[3] === 0 && r[5] === 0xf0 && r[6] === 0xf0 && r[7] === 0xf0;
+}
+
 /** Polling rate indices (0-3 = 125-1000 Hz) for the cable and the dongle. */
 export const ratesFrame = (usb: number, dongle: number): Uint8Array =>
   frame([REPORT_ID, 0x20, 0x00, 0xf0, ((usb & 3) << 6) | ((dongle & 3) << 4), 0xf0, 0xf0, 0xf0]);

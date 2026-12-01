@@ -9,6 +9,15 @@ const START = bytes('0e 20 00 00 52 f0 f0 f0 00 00 00 00 41 53 01 00');
 const END = bytes('0e 20 00 00 f2 f0 f0 f0 00 00 00 00 20 41 f2 00');
 
 describe('SC390 (yxt)', () => {
+  it('requires a full cable-style status reply before attaching the receiver', () => {
+    const reply = bytes('0e 20 00 00 f2 f0 f0 f0 00 00 00 00 12 12 01 00 00 00 00 00 00 00 00 00 02 45 86 47 35 ca c0 f9');
+    expect(P.isReceiverStatus(reply)).toBe(true);
+    expect(P.isReceiverStatus(P.queryFrame())).toBe(false);
+    expect(P.isReceiverStatus(reply.slice(0, 15))).toBe(false);
+    reply[1] = 0x22;
+    expect(P.isReceiverStatus(reply)).toBe(false);
+  });
+
   it('reads polling, DPI stage, LOD and the switches', () => {
     const a = P.parseState(START)!;
     expect([a.usbRate, a.dongleRate, a.dpiStage]).toEqual([1, 1, 2]);

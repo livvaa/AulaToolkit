@@ -28,11 +28,14 @@ export class YxtDriver implements Driver {
         const link: Link = role(d) === 'dongle' ? '2.4g' : 'usb';
         const drv = new YxtDriver(model, port, ctx, link);
         // read-only (mask 0); a receiver that does not forward it simply stays silent
-        const st = await drv.query().catch(() => null);
+        const st = await drv.send(P.queryFrame(), link === '2.4g').catch(() => null);
         if (!st) { await port.close(); continue; }
         ctx.log('i', `${model.name} attached over ${link === 'usb' ? 'USB' : '2.4G'}`);
         return drv;
       } catch { await port?.close(); }
+    }
+    if (cands.some((d) => role(d) === 'dongle')) {
+      ctx.log('!', 'SC390 receiver found, but no matching settings reply was received');
     }
     return null;
   }
@@ -50,7 +53,7 @@ export class YxtDriver implements Driver {
   async close(): Promise<void> { await this.port.close(); }
 
   /** Sends a frame and returns the state the mouse answers with. */
-  private async send(frame: Uint8Array): Promise<P.State> {
+  private async send(frame: Uint8Array, checkReceiver = false): Promise<P.State> {
     this.port.flushInput();
     this.ctx.log('→', hex(frame, 16));
     await this.port.write(frame[0], frame.subarray(1));
@@ -58,6 +61,7 @@ export class YxtDriver implements Driver {
     while (Date.now() < end) {
       const r = await this.port.nextInput(end - Date.now());
       if (!r) break;
+      if (checkReceiver && !P.isReceiverStatus(r)) continue;
       const st = P.parseState(r);
       if (st) { this.ctx.log('←', hex(r, 16)); return st; }
     }
