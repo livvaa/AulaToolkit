@@ -34,7 +34,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.1.11",
-    "typescript": "^5.8.3",
+    "typescript": "^7.1.2",
     "vite": "^7.3.8",
     "vitest": "^5.1.2",
     "zustand": "^5.1.0"
