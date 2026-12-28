@@ -37,6 +37,6 @@
     "typescript": "^5.8.3",
     "vite": "^7.3.8",
     "vitest": "^5.1.2",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   }
 }
